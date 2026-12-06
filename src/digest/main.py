@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
 
 from .analyser import analyse
@@ -25,13 +26,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Only consider Bloomberg emails newer than this many days (default 1)")
     p.add_argument("--include-processed", action="store_true",
                    help="Also include emails already labelled as processed (useful for testing)")
+    p.add_argument("--inspect", action="store_true",
+                   help="Debug: print each email's newsletter-name lines and exit (no Claude call, nothing sent)")
     return p.parse_args(argv)
 
 
 def run(args: argparse.Namespace) -> int:
     cfg = load_config()
     etf_map = load_etf_map()
-    test_mode = args.dry_run or args.no_send
+    test_mode = args.dry_run or args.no_send or args.inspect
 
     with GmailClient(cfg) as gmail:
         raw, admin_uids = gmail.fetch_new(args.lookback_days, include_processed=args.include_processed,
@@ -47,6 +50,11 @@ def run(args: argparse.Namespace) -> int:
         ids = IdCounter()
         parsed = [parse_email(r.message, f"E{i}", r.uid, ids, claude_max_side=cfg.claude_image_max_side)
                   for i, r in enumerate(raw, start=1)]
+        if args.inspect:
+            for p in parsed:
+                lines = [ln[:100] for ln in p.text.splitlines()[:40] if re.search(r"briefing|newsletter", ln, re.I)]
+                log.info("INSPECT %s %r from %r: %s", p.id, p.subject, p.sender_name, lines[:5])
+            return 0
         for p in parsed:
             log.info("%s: %r | %d chars, %d links, %d charts", p.id, p.subject, len(p.text), len(p.links), len(p.charts))
 

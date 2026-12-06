@@ -19,6 +19,10 @@ on:
         description: "Also include emails already labelled as processed"
         type: boolean
         default: false
+      inspect:
+        description: "Debug: only print each email's newsletter-name lines (no Claude call, nothing sent)"
+        type: boolean
+        default: false
       claude_image_max_side:
         description: "Testing only: px size of charts sent to Claude (blank = default 800, 0 = full size)"
         type: string
@@ -59,6 +63,7 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           LOOKBACK: ${{ inputs.lookback_days }}
           INCLUDE_PROCESSED: ${{ inputs.include_processed }}
+          INSPECT: ${{ inputs.inspect }}
         run: |
           ARGS="--lookback-days ${LOOKBACK:-1}"
           # Dry run when asked, and always off master, so testing never consumes production emails.
@@ -66,6 +71,7 @@ jobs:
             ARGS="$ARGS --dry-run"
           fi
           if [ "$INCLUDE_PROCESSED" = "true" ]; then ARGS="$ARGS --include-processed"; fi
+          if [ "$INSPECT" = "true" ]; then ARGS="$ARGS --inspect"; fi
           echo "python -m digest.main $ARGS"
           python -m digest.main $ARGS
 
