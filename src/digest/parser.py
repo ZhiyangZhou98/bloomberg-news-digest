@@ -6,6 +6,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from email.message import Message
+from email.utils import parseaddr
 from typing import Callable, Optional
 
 import requests
@@ -84,6 +85,8 @@ class ParsedEmail:
     text: str
     links: dict[str, Link] = field(default_factory=dict)
     charts: list[Chart] = field(default_factory=list)
+    sender_name: str = ""   # From display name, e.g. "John Authers at Bloomberg"
+    newsletter: str = ""    # e.g. "Bloomberg Morning Briefing Europe" (set after analysis)
 
     @property
     def gmail_url(self) -> str:
@@ -183,6 +186,7 @@ def parse_email(
         date=str(raw_msg.get("Date", "")),
         message_id=str(raw_msg.get("Message-ID", "")),
         text="",
+        sender_name=parseaddr(str(raw_msg.get("From", "")))[0].strip(),
     )
     body, is_html = _html_part(raw_msg)
     if not is_html:

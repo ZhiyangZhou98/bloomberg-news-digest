@@ -1,13 +1,16 @@
 {% if test %}[TEST RUN]
 {% endif %}BLOOMBERG MARKET DIGEST - {{ generated }}
 
+SUMMARISING
+{% for s in source_list %}- {{ s.email.newsletter }}: {{ s.email.subject }} ({{ s.time }})
+{% endfor %}
 TOP TAKEAWAYS
 {% for t in analysis.top_takeaways %}- {{ t }}
 {% endfor %}
 {% for v in views %}
 ------------------------------------------------------------
 {{ v.item.headline }}
-Source: {{ v.source.subject }} ({{ v.source_time }})
+Source: {{ v.source.newsletter }}: {{ v.source.subject }} ({{ v.source_time }})
 
 {{ v.item.summary }}
 {% if v.item.key_figures %}

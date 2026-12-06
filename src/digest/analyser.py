@@ -37,6 +37,9 @@ Signals (based only on the news itself, short-to-medium term):
 - bullish = the news is clearly positive for the price; bearish = clearly negative;
 - uncertain = mixed, already priced in, or not enough information. Prefer uncertain over guessing.
 
+For sources, give each email's newsletter name exactly as the email states it (usually near the top, e.g. \
+"Bloomberg Morning Briefing Asia", "Evening Briefing Europe", "Points of Return"). Don't translate or reformat it.
+
 Merge duplicate stories that appear in several emails into one item (use the first email's id). Skip ads, \
 sponsored content, podcast promos and lifestyle pieces with no market relevance. Then give 3-5 top_takeaways \
 (the most actionable points across everything) and up to 6 chart_tickers worth a 1-month price chart.

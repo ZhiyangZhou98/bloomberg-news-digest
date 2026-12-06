@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from email.message import EmailMessage
@@ -49,6 +50,23 @@ def _fmt_time(date_header: str, tz: ZoneInfo) -> str:
 
 def _cid(name: str) -> str:
     return f"{name.lower()}@bbg-digest"
+
+
+def _squash(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def assign_newsletters(analysis: DigestAnalysis, emails: list[ParsedEmail]) -> None:
+    """Set each email's newsletter name from Claude's answer, but only if that name really
+    appears in the email (guards against made-up names); otherwise use the sender's name."""
+    claimed = {s.email_id: s.newsletter.strip() for s in analysis.sources}
+    for e in emails:
+        name = claimed.get(e.id, "")
+        haystack = _squash(" ".join((e.text, e.sender_name, e.subject)))
+        if name and _squash(name) and _squash(name) in haystack:
+            e.newsletter = name
+        else:
+            e.newsletter = e.sender_name or "Bloomberg"
 
 
 def build_views(analysis: DigestAnalysis, emails: list[ParsedEmail], etf_map: dict, tz: ZoneInfo):
@@ -100,7 +118,9 @@ def render_digest(
     """Return (email message ready to send, html string for local preview)."""
     tz = ZoneInfo(tz_name)
     now = datetime.now(tz)
+    assign_newsletters(analysis, emails)
     views, images = build_views(analysis, emails, etf_map, tz)
+    source_list = [{"email": e, "time": _fmt_time(e.date, tz)} for e in emails]
     price_views = []
     for pc in price_charts:
         cid = _cid(f"px-{pc.ticker.replace('^', '').replace('.', '-')}")
@@ -109,7 +129,7 @@ def render_digest(
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(enabled_extensions=("html.j2",), default=False))
     ctx = dict(
-        analysis=analysis, views=views, emails=emails, price_views=price_views,
+        analysis=analysis, views=views, emails=emails, price_views=price_views, source_list=source_list,
         signal_style=SIGNAL_STYLE, generated=now.strftime("%a %d %b %Y %H:%M %Z"), test=test,
     )
     html = env.get_template("digest.html.j2").render(**ctx)

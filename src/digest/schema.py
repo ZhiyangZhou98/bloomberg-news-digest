@@ -50,7 +50,16 @@ class NewsItem(BaseModel):
     macro: List[MacroImpact]
 
 
+class EmailSource(BaseModel):
+    email_id: str = Field(description="e.g. E1")
+    newsletter: str = Field(
+        description="The newsletter's name copied exactly as written in the email, e.g. "
+                    "'Bloomberg Morning Briefing Europe', 'Evening Briefing Americas', 'Points of Return'"
+    )
+
+
 class DigestAnalysis(BaseModel):
+    sources: List[EmailSource] = Field(description="One entry per email: which Bloomberg newsletter it is")
     top_takeaways: List[str] = Field(description="3-5 bullets: the most actionable implications across all emails")
     items: List[NewsItem]
     chart_tickers: List[str] = Field(

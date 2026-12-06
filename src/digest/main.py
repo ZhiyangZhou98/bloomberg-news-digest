@@ -60,6 +60,9 @@ def run(args: argparse.Namespace) -> int:
         price_charts = make_price_charts(analysis.chart_tickers, limit=cfg.max_price_charts)
         msg, preview_html = render_digest(analysis, parsed, price_charts, etf_map,
                                           tz_name=cfg.report_timezone, test=test_mode)
+        claimed = {s.email_id: s.newsletter for s in analysis.sources}
+        for p in parsed:
+            log.info("Newsletter %s: %r (Claude said %r)", p.id, p.newsletter, claimed.get(p.id))
 
         out_dir = ROOT / "out"
         out_dir.mkdir(exist_ok=True)

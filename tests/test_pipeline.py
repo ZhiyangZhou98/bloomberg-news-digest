@@ -95,6 +95,7 @@ def test_dkim_check():
 
 def sample_analysis():
     return DigestAnalysis.model_validate({
+        "sources": [{"email_id": "E1", "newsletter": "Markets Daily"}],
         "top_takeaways": ["Chip strength lifts US stocks", "Yields ease"],
         "chart_tickers": [],
         "items": [{
@@ -122,7 +123,8 @@ def test_render_digest():
     msg, preview = render_digest(sample_analysis(), [parsed], [], load_etf_map(), test=True)
     assert msg["Subject"].startswith("[TEST] [BBG Digest]")
     html = msg.get_body(preferencelist=("html",)).get_content()
-    for needle in ("Top takeaways", "Nvidia beat lifts stocks", "NVDA", "Bullish", "SOXL", "(3x)",
+    assert parsed.newsletter == "Markets Daily"
+    for needle in ("Summarising:", "<b style=\"color:#0b0b0b;\">Markets Daily</b>", "Top takeaways","Nvidia beat lifts stocks", "NVDA", "Bullish", "SOXL", "(3x)",
                    "AI-suggested", "Macro impact", "https://www.bloomberg.com/news/nvda",
                    "cid:c1@bbg-digest", "Markets Daily: Nvidia lifts stocks", "Not financial advice"):
         assert needle in html, needle
@@ -132,6 +134,15 @@ def test_render_digest():
     assert len(related) == 1
     text = msg.get_body(preferencelist=("plain",)).get_content()
     assert "S&P 500 +1.2%" in text                    # plain text is not HTML-escaped
+
+
+def test_made_up_newsletter_name_falls_back_to_sender():
+    from digest.render import assign_newsletters
+    parsed = parse_email(make_msg(), "E1", "1", IdCounter(), fetch_image=fake_fetch)
+    a = sample_analysis()
+    a.sources[0].newsletter = "Bloomberg Evening Briefing Asia"   # not in the email text
+    assign_newsletters(a, [parsed])
+    assert parsed.newsletter == "Bloomberg"                        # From display name
 
 
 PRIVATE = sorted((Path(__file__).parent / "fixtures" / "private").glob("*.eml"))
