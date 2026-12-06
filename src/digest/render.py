@@ -65,7 +65,8 @@ def assign_newsletters(analysis: DigestAnalysis, emails: list[ParsedEmail]) -> N
         name = claimed.get(e.id, "")
         haystack = _squash(" ".join((e.text, e.sender_name, e.subject)))
         if e.footer_newsletter:
-            e.newsletter = e.footer_newsletter
+            f = e.footer_newsletter
+            e.newsletter = f if f.lower().startswith("bloomberg") else f"Bloomberg {f}"
         elif name and _squash(name) and _squash(name) in haystack:
             e.newsletter = name
         else:

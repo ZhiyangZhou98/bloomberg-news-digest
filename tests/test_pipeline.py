@@ -124,8 +124,8 @@ def test_render_digest():
     msg, preview = render_digest(sample_analysis(), [parsed], [], load_etf_map(), test=True)
     assert msg["Subject"].startswith("[TEST] [BBG Digest]")
     html = msg.get_body(preferencelist=("html",)).get_content()
-    assert parsed.newsletter == "Markets Daily"
-    for needle in ("Summarising:", "<b style=\"color:#0b0b0b;\">Markets Daily</b>", "Top takeaways","Nvidia beat lifts stocks", "NVDA", "Bullish", "SOXL", "(3x)",
+    assert parsed.newsletter == "Bloomberg Markets Daily"
+    for needle in ("Summarising:", "<b style=\"color:#0b0b0b;\">Bloomberg Markets Daily</b>", "Top takeaways","Nvidia beat lifts stocks", "NVDA", "Bullish", "SOXL", "(3x)",
                    "AI-suggested", "Macro impact", "https://www.bloomberg.com/news/nvda",
                    "cid:c1@bbg-digest", "Markets Daily: Nvidia lifts stocks", "Not financial advice"):
         assert needle in html, needle
