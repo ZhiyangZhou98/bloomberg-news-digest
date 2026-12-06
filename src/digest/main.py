@@ -51,6 +51,10 @@ def run(args: argparse.Namespace) -> int:
         parsed = [parse_email(r.message, f"E{i}", r.uid, ids, claude_max_side=cfg.claude_image_max_side)
                   for i, r in enumerate(raw, start=1)]
         if args.inspect:
+            for r in raw:
+                m = r.message
+                log.info("INSPECT-HDR %s list-id=%r headers=%s", r.uid, m.get("List-Id"),
+                         sorted({k for k in m.keys() if k.lower().startswith(("x-", "list-id", "feedback"))}))
             for p in parsed:
                 lines = [ln[:100] for ln in p.text.splitlines()[:40] if re.search(r"briefing|newsletter", ln, re.I)]
                 log.info("INSPECT %s %r from %r: %s", p.id, p.subject, p.sender_name, lines[:5])
