@@ -65,6 +65,19 @@ def test_parse_extracts_text_links_and_charts():
     assert "rfc822msgid" in p.gmail_url
 
 
+def test_charts_shrunk_for_claude_only():
+    def big_fetch(url):
+        return _png(1400, 900) if "chart" in url else _png(1, 1)
+    p = parse_email(make_msg(), "E1", "1", IdCounter(), fetch_image=big_fetch, claude_max_side=800)
+    ch = p.charts[0]
+    assert Image.open(io.BytesIO(ch.data)).size == (1400, 900)              # digest keeps full size
+    data, media_type = ch.for_claude()
+    assert Image.open(io.BytesIO(data)).size == (800, 514) and media_type == "image/png"
+    # 0 = no shrinking
+    p0 = parse_email(make_msg(), "E1", "1", IdCounter(), fetch_image=big_fetch, claude_max_side=0)
+    assert p0.charts[0].for_claude()[0] == p0.charts[0].data
+
+
 def test_skip_subscription_subjects():
     from digest.gmail_client import SKIP_SUBJECT_RE
     assert SKIP_SUBJECT_RE.search("You've subscribed!")

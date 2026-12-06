@@ -45,12 +45,17 @@ def run(args: argparse.Namespace) -> int:
         for r in raw:
             log.info("Found UID %s from %s: %r", r.uid, r.message.get("From"), r.subject)
         ids = IdCounter()
-        parsed = [parse_email(r.message, f"E{i}", r.uid, ids) for i, r in enumerate(raw, start=1)]
+        parsed = [parse_email(r.message, f"E{i}", r.uid, ids, claude_max_side=cfg.claude_image_max_side)
+                  for i, r in enumerate(raw, start=1)]
         for p in parsed:
             log.info("%s: %r | %d chars, %d links, %d charts", p.id, p.subject, len(p.text), len(p.links), len(p.charts))
 
         analysis = analyse(parsed, etf_map, cfg.model, cfg.effort)
-        log.info("Analysis: %d items, %d takeaways", len(analysis.items), len(analysis.top_takeaways))
+        its = analysis.items
+        log.info("Analysis: %d items, %d takeaways, %d key figures, %d stocks, %d industries, %d charts used",
+                 len(its), len(analysis.top_takeaways), sum(len(i.key_figures) for i in its),
+                 sum(len(i.stocks) for i in its), sum(len(i.industries) for i in its),
+                 sum(len(i.chart_ids) for i in its))
 
         price_charts = make_price_charts(analysis.chart_tickers, limit=cfg.max_price_charts)
         msg, preview_html = render_digest(analysis, parsed, price_charts, etf_map,

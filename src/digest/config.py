@@ -31,6 +31,7 @@ class Config:
     max_emails_per_run: int
     max_price_charts: int
     report_timezone: str
+    claude_image_max_side: int
 
 
 def load_config() -> Config:
@@ -51,6 +52,8 @@ def load_config() -> Config:
         max_emails_per_run=int(os.getenv("MAX_EMAILS_PER_RUN") or 12),
         max_price_charts=int(os.getenv("MAX_PRICE_CHARTS") or 6),
         report_timezone=os.getenv("REPORT_TIMEZONE") or "UTC",
+        # Charts sent to Claude are shrunk to this longest side (px); 0 = full size. The digest keeps full size.
+        claude_image_max_side=int(os.getenv("CLAUDE_IMAGE_MAX_SIDE") or 800),
     )
 
 

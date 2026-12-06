@@ -45,8 +45,33 @@ class Chart:
     email_id: str
     url: str
     alt: str
-    data: bytes
-    media_type: str  # image/png or image/jpeg
+    data: bytes        # full size, embedded in the digest email
+    media_type: str    # image/png or image/jpeg
+    claude_data: bytes = b""       # smaller copy sent to Claude (cheaper); empty = use data
+    claude_media_type: str = ""
+
+    def for_claude(self) -> tuple[bytes, str]:
+        return (self.claude_data, self.claude_media_type) if self.claude_data else (self.data, self.media_type)
+
+
+def image_tokens(w: int, h: int) -> int:
+    """Claude's approximate token cost for an image."""
+    return round(w * h / 750)
+
+
+def shrink_for_claude(data: bytes, media_type: str, max_side: int) -> tuple[bytes, str, tuple, tuple]:
+    """Downscale so the longest side <= max_side. Returns (bytes, media_type, old_size, new_size)."""
+    img = Image.open(io.BytesIO(data))
+    old = img.size
+    if not max_side or max(old) <= max_side:
+        return data, media_type, old, old
+    img.thumbnail((max_side, max_side), Image.LANCZOS)
+    out = io.BytesIO()
+    if media_type == "image/jpeg":
+        img.convert("RGB").save(out, format="JPEG", quality=90)
+    else:
+        img.save(out, format="PNG", optimize=True)  # lossless keeps chart text crisp
+    return out.getvalue(), media_type, old, img.size
 
 
 @dataclass
@@ -147,7 +172,9 @@ def parse_email(
     uid: str,
     ids: IdCounter,
     fetch_image: ImageFetcher = download_image,
+    claude_max_side: int = 0,
 ) -> ParsedEmail:
+    """claude_max_side: shrink the copy of each chart sent to Claude to this size (0 = no shrink)."""
     subject = str(raw_msg.get("Subject", "(no subject)"))
     parsed = ParsedEmail(
         id=email_id,
@@ -188,7 +215,11 @@ def parse_email(
             result = _normalise_image(data) if data else None
         if result:
             cid = ids.next_chart()
-            parsed.charts.append(Chart(cid, email_id, src, alt, result[0], result[1]))
+            small, small_type, old, new = shrink_for_claude(result[0], result[1], claude_max_side)
+            log.info("%s %s: %dx%d -> %dx%d for Claude (~%d -> ~%d tokens)", email_id, cid, *old, *new,
+                     image_tokens(*old), image_tokens(*new))
+            parsed.charts.append(Chart(cid, email_id, src, alt, result[0], result[1],
+                                       small if new != old else b"", small_type if new != old else ""))
             img.replace_with(NavigableString(f"\n[Chart {cid}{': ' + alt if alt else ''}]\n"))
         else:
             img.replace_with(NavigableString(f" {alt} " if alt and len(alt) < 80 else ""))

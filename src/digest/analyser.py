@@ -60,13 +60,14 @@ def _build_content(emails: list[ParsedEmail]) -> list[dict]:
             "text": f"=== Email {em.id} ===\nSubject: {em.subject}\nDate: {em.date}\n\n{em.text}",
         })
         for ch in em.charts:
+            data, media_type = ch.for_claude()
             content.append({"type": "text", "text": f"Chart {ch.id} (from {em.id}){': ' + ch.alt if ch.alt else ''}"})
             content.append({
                 "type": "image",
                 "source": {
                     "type": "base64",
-                    "media_type": ch.media_type,
-                    "data": base64.standard_b64encode(ch.data).decode("ascii"),
+                    "media_type": media_type,
+                    "data": base64.standard_b64encode(data).decode("ascii"),
                 },
             })
     content.append({"type": "text", "text": "Write the digest analysis for the emails above."})
