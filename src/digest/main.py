@@ -57,6 +57,10 @@ def run(args: argparse.Namespace) -> int:
                 words = {h: re.findall(r"[A-Za-z][A-Za-z_-]{3,}", str(m.get(h, "")))
                          for h in ("Feedback-ID", "X-Feedback-ID", "X-Campaign-ID")}
                 log.info("INSPECT-HDR %s %s", r.uid, words)
+                body = m.get_body(preferencelist=("html",))
+                html = body.get_content() if body else ""
+                hits = re.findall(r"[A-Za-z ._/-]{0,25}briefing[A-Za-z ._/-]{0,25}", html, re.I)
+                log.info("INSPECT-HTML %s %s", r.uid, list(dict.fromkeys(h.strip() for h in hits))[:8])
             for p in parsed:
                 lines = [ln[:100] for ln in p.text.splitlines()[:40] if re.search(r"briefing|newsletter", ln, re.I)]
                 log.info("INSPECT %s %r from %r: %s", p.id, p.subject, p.sender_name, lines[:5])
