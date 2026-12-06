@@ -60,8 +60,12 @@ class EmailSource(BaseModel):
 
 class DigestAnalysis(BaseModel):
     sources: List[EmailSource] = Field(description="One entry per email: which Bloomberg newsletter it is")
-    top_takeaways: List[str] = Field(description="3-5 bullets: the most actionable implications across all emails")
+    top_takeaways: List[str] = Field(description="3-5 bullets: the most actionable NEW implications across all emails")
     items: List[NewsItem]
+    repeats_skipped: List[str] = Field(
+        description="Short headlines of stories left out because an earlier digest already covered them "
+                    "and these emails add nothing material"
+    )
     chart_tickers: List[str] = Field(
         description="Up to 6 Yahoo Finance symbols (stocks/ETFs/indices like ^GSPC) most worth a 1-month price chart"
     )

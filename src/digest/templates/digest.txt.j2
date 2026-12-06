@@ -6,7 +6,9 @@ SUMMARISING
 {% endfor %}
 TOP TAKEAWAYS
 {% for t in analysis.top_takeaways %}- {{ t }}
-{% endfor %}
+{% endfor %}{% if analysis.repeats_skipped %}
+Already covered earlier, nothing new: {{ analysis.repeats_skipped|join('; ') }}
+{% endif %}
 {% for v in views %}
 ------------------------------------------------------------
 {{ v.item.headline }}

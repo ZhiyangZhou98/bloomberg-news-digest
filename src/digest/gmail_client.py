@@ -7,8 +7,10 @@ import logging
 import re
 import smtplib
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage, Message
 from email.policy import default as default_policy
+from email.utils import parseaddr, parsedate_to_datetime
 
 from .config import Config
 
@@ -123,6 +125,39 @@ class GmailClient:
                 continue
             emails.append(RawEmail(uid=uid_s, message=msg))
         return emails, admin_uids
+
+    def recent_digest_texts(self, hours: int = 24, limit: int = 40) -> list[tuple[datetime, str]]:
+        """Plain-text bodies of production digests sent in the last N hours (oldest first).
+        Used to tell Claude which stories were already reported."""
+        # Broad Gmail search; the exact subject/sender/time checks happen below.
+        query = f"from:{self.cfg.gmail_address} subject:BBG subject:Digest newer_than:{max(1, (hours + 23) // 24)}d"
+        typ, data = self.imap.uid("SEARCH", "X-GM-RAW", f'"{query}"')
+        if typ != "OK":
+            log.warning("Previous-digest search failed: %s", data)
+            return []
+        uids = (data[0].split() if data and data[0] else [])[-limit:]
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=hours)
+        out: list[tuple[datetime, str]] = []
+        for uid in uids:
+            typ, parts = self.imap.uid("FETCH", uid.decode(), "(BODY.PEEK[])")
+            if typ != "OK" or not parts or not isinstance(parts[0], tuple):
+                continue
+            msg = email.message_from_bytes(parts[0][1], policy=default_policy)
+            subject = str(msg.get("Subject", ""))
+            sender = parseaddr(str(msg.get("From", "")))[1].lower()
+            if "[TEST]" in subject or "[BBG Digest]" not in subject or sender != self.cfg.gmail_address.lower():
+                continue
+            try:
+                sent = parsedate_to_datetime(str(msg.get("Date")))
+            except (TypeError, ValueError):
+                continue
+            if sent < cutoff:
+                continue
+            body = msg.get_body(preferencelist=("plain",))
+            if body is not None:
+                out.append((sent, body.get_content()))
+        log.info("Found %d earlier digest(s) from the last %dh", len(out), hours)
+        return sorted(out, key=lambda x: x[0])
 
     def mark_processed(self, uids: list[str]) -> None:
         if not uids:

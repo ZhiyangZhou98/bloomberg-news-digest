@@ -97,6 +97,7 @@ def test_dkim_check():
 def sample_analysis():
     return DigestAnalysis.model_validate({
         "sources": [{"email_id": "E1", "newsletter": "Markets Daily"}],
+        "repeats_skipped": ["Fed holds rates"],
         "top_takeaways": ["Chip strength lifts US stocks", "Yields ease"],
         "chart_tickers": [],
         "items": [{
@@ -135,6 +136,17 @@ def test_render_digest():
     assert len(related) == 1
     text = msg.get_body(preferencelist=("plain",)).get_content()
     assert "S&P 500 +1.2%" in text                    # plain text is not HTML-escaped
+
+
+def test_previous_digest_round_trip():
+    """Stories in a sent digest's plain text can be read back for the next run's dedup."""
+    from digest.render import parse_digest_text
+    parsed = parse_email(make_msg(), "E1", "1", IdCounter(), fetch_image=fake_fetch)
+    msg, _ = render_digest(sample_analysis(), [parsed], [], load_etf_map())
+    text = msg.get_body(preferencelist=("plain",)).get_content()
+    assert "Already covered earlier, nothing new: Fed holds rates" in text
+    stories = parse_digest_text(text)
+    assert stories == [{"headline": "Nvidia beat lifts stocks", "summary": "Nvidia beat estimates; S&P 500 +1.2%."}]
 
 
 def test_made_up_newsletter_name_falls_back_to_sender():

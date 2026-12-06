@@ -52,6 +52,25 @@ def _cid(name: str) -> str:
     return f"{name.lower()}@bbg-digest"
 
 
+_SEP_RE = re.compile(r"^-{20,}\s*$", re.M)
+
+
+def parse_digest_text(text: str) -> list[dict]:
+    """Read stories back out of an earlier digest's plain-text part (see digest.txt.j2):
+    each story block = separator line, headline, 'Source:' line, blank, summary."""
+    stories = []
+    for block in _SEP_RE.split(text)[1:]:
+        lines = [ln.strip() for ln in block.strip().splitlines()]
+        if not lines or not lines[0] or lines[0].startswith("AI-generated"):
+            continue
+        rest = lines[1:]
+        if rest and rest[0].startswith("Source:"):
+            rest = rest[1:]
+        summary = next((ln for ln in rest if ln), "")
+        stories.append({"headline": lines[0], "summary": summary[:220]})
+    return stories
+
+
 def _squash(s: str) -> str:
     return re.sub(r"[^a-z0-9]", "", s.lower())
 

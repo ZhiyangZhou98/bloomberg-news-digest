@@ -37,6 +37,14 @@ Signals (based only on the news itself, short-to-medium term):
 - bullish = the news is clearly positive for the price; bearish = clearly negative;
 - uncertain = mixed, already priced in, or not enough information. Prefer uncertain over guessing.
 
+Already-reported stories: you may get a list of stories that earlier digests (last 24h) already covered. \
+The reader has seen those, so for a story on that list:
+- if the emails add material new facts (new numbers, moves, decisions, reactions), make an item whose headline \
+starts with "Update: " and whose summary and key_figures cover ONLY what is new. List stocks/industries only \
+when their signal changed or they are newly affected;
+- otherwise leave the story out and add its short headline to repeats_skipped.
+Top takeaways should focus on what is new. If everything is a repeat, items can be empty.
+
 For sources, give each email's newsletter name exactly as the email states it (usually near the top, e.g. \
 "Bloomberg Morning Briefing Asia", "Evening Briefing Europe", "Points of Return"). Don't translate or reformat it.
 
@@ -55,8 +63,17 @@ def _build_system(etf_map: dict) -> str:
     return SYSTEM_TEMPLATE.format(sectors=sectors)
 
 
-def _build_content(emails: list[ParsedEmail]) -> list[dict]:
+def _build_previous(previous: list[dict]) -> str:
+    lines = ["=== Already reported in earlier digests (last 24h) ==="]
+    for s in previous:
+        lines.append(f"- [{s.get('sent', '')}] {s['headline']}: {s['summary']}")
+    return "\n".join(lines)
+
+
+def _build_content(emails: list[ParsedEmail], previous: list[dict] | None = None) -> list[dict]:
     content: list[dict] = []
+    if previous:
+        content.append({"type": "text", "text": _build_previous(previous)})
     for em in emails:
         content.append({
             "type": "text",
@@ -81,7 +98,10 @@ class AnalysisError(RuntimeError):
     pass
 
 
-def analyse(emails: list[ParsedEmail], etf_map: dict, model: str, effort: str) -> DigestAnalysis:
+def analyse(
+    emails: list[ParsedEmail], etf_map: dict, model: str, effort: str, previous: list[dict] | None = None
+) -> DigestAnalysis:
+    """previous: stories from earlier digests [{sent, headline, summary}], so repeats are skipped."""
     client = anthropic.Anthropic()
     with client.beta.messages.stream(
         model=model,
@@ -92,7 +112,7 @@ def analyse(emails: list[ParsedEmail], etf_map: dict, model: str, effort: str) -
         output_config={"effort": effort},
         output_format=DigestAnalysis,
         system=_build_system(etf_map),
-        messages=[{"role": "user", "content": _build_content(emails)}],
+        messages=[{"role": "user", "content": _build_content(emails, previous)}],
     ) as stream:
         msg = stream.get_final_message()
 

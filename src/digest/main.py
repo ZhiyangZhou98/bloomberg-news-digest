@@ -4,13 +4,14 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from zoneinfo import ZoneInfo
 
 from .analyser import analyse
 from .charts import make_price_charts
 from .config import ROOT, load_config, load_etf_map
 from .gmail_client import GmailClient, send_email
 from .parser import IdCounter, parse_email
-from .render import render_digest
+from .render import parse_digest_text, render_digest
 
 log = logging.getLogger("digest")
 
@@ -28,6 +29,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--inspect", action="store_true",
                    help="Debug: print each email's newsletter-name lines and exit (no Claude call, nothing sent)")
     return p.parse_args(argv)
+
+
+def load_previous_stories(gmail: GmailClient, tz_name: str, hours: int = 24) -> list[dict]:
+    """Stories from production digests sent in the last N hours (never fails the run)."""
+    try:
+        tz = ZoneInfo(tz_name)
+        stories = []
+        for sent, text in gmail.recent_digest_texts(hours=hours):
+            for s in parse_digest_text(text):
+                s["sent"] = sent.astimezone(tz).strftime("%a %H:%M")
+                stories.append(s)
+        log.info("Earlier digests: %d stories passed to Claude as already reported", len(stories))
+        return stories
+    except Exception as e:  # noqa: BLE001 - dedup is a nice-to-have
+        log.warning("Could not load earlier digests (%s); continuing without dedup", e)
+        return []
 
 
 def run(args: argparse.Namespace) -> int:
@@ -57,12 +74,21 @@ def run(args: argparse.Namespace) -> int:
         for p in parsed:
             log.info("%s: %r | %d chars, %d links, %d charts", p.id, p.subject, len(p.text), len(p.links), len(p.charts))
 
-        analysis = analyse(parsed, etf_map, cfg.model, cfg.effort)
+        previous = load_previous_stories(gmail, cfg.report_timezone)
+        analysis = analyse(parsed, etf_map, cfg.model, cfg.effort, previous=previous)
         its = analysis.items
-        log.info("Analysis: %d items, %d takeaways, %d key figures, %d stocks, %d industries, %d charts used",
-                 len(its), len(analysis.top_takeaways), sum(len(i.key_figures) for i in its),
+        log.info("Analysis: %d items (%d updates), %d repeats skipped, %d takeaways, %d key figures, %d stocks, "
+                 "%d industries, %d charts used",
+                 len(its), sum(i.headline.startswith("Update") for i in its), len(analysis.repeats_skipped),
+                 len(analysis.top_takeaways), sum(len(i.key_figures) for i in its),
                  sum(len(i.stocks) for i in its), sum(len(i.industries) for i in its),
                  sum(len(i.chart_ids) for i in its))
+
+        if not its:
+            log.info("Everything in these emails was already reported. No digest sent.")
+            if not test_mode:
+                gmail.mark_processed([r.uid for r in raw])
+            return 0
 
         price_charts = make_price_charts(analysis.chart_tickers, limit=cfg.max_price_charts)
         msg, preview_html = render_digest(analysis, parsed, price_charts, etf_map,
