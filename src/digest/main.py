@@ -53,8 +53,10 @@ def run(args: argparse.Namespace) -> int:
         if args.inspect:
             for r in raw:
                 m = r.message
-                log.info("INSPECT-HDR %s list-id=%r headers=%s", r.uid, m.get("List-Id"),
-                         sorted({k for k in m.keys() if k.lower().startswith(("x-", "list-id", "feedback"))}))
+                # Only word-like tokens (no IDs/numbers) so nothing personal ends up in public logs.
+                words = {h: re.findall(r"[A-Za-z][A-Za-z_-]{3,}", str(m.get(h, "")))
+                         for h in ("Feedback-ID", "X-Feedback-ID", "X-Campaign-ID")}
+                log.info("INSPECT-HDR %s %s", r.uid, words)
             for p in parsed:
                 lines = [ln[:100] for ln in p.text.splitlines()[:40] if re.search(r"briefing|newsletter", ln, re.I)]
                 log.info("INSPECT %s %r from %r: %s", p.id, p.subject, p.sender_name, lines[:5])
