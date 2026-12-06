@@ -85,8 +85,9 @@ class ParsedEmail:
     text: str
     links: dict[str, Link] = field(default_factory=dict)
     charts: list[Chart] = field(default_factory=list)
-    sender_name: str = ""   # From display name, e.g. "John Authers at Bloomberg"
-    newsletter: str = ""    # e.g. "Bloomberg Morning Briefing Europe" (set after analysis)
+    sender_name: str = ""        # From display name, e.g. "John Authers at Bloomberg"
+    footer_newsletter: str = ""  # from the footer: "...subscribed to Bloomberg's <name> newsletter"
+    newsletter: str = ""         # final name shown in the digest (set in render)
 
     @property
     def gmail_url(self) -> str:
@@ -140,6 +141,18 @@ def _normalise_image(data: bytes) -> Optional[tuple[bytes, str]]:
         img = img.convert("RGBA")
     img.save(out, format="PNG", optimize=True)
     return out.getvalue(), "image/png"
+
+
+_FOOTER_NAME_RE = re.compile(
+    r"subscribed to\s+(?:Bloomberg[’'`]s\s+|the\s+)?(.{2,60}?)\s+newsletter", re.I | re.S
+)
+
+
+def footer_newsletter(text: str) -> str:
+    """Newsletter name from the subscription footer, e.g. 'Evening Briefing Europe'."""
+    flat = " ".join(_INVISIBLE_RE.sub("", text).replace(" ", " ").split())
+    m = _FOOTER_NAME_RE.search(flat)
+    return m.group(1).strip(" .,:") if m else ""
 
 
 def _html_part(msg: Message) -> tuple[str, bool]:
@@ -247,5 +260,7 @@ def parse_email(
     # Newlines only at block boundaries, so inline text (bold, links) stays in one sentence.
     for tag in soup.find_all(_BLOCK_TAGS):
         tag.insert_after(NavigableString("\n"))
-    parsed.text = _clean_text(soup.get_text())
+    full_text = soup.get_text()
+    parsed.footer_newsletter = footer_newsletter(full_text)  # read before the footer is trimmed
+    parsed.text = _clean_text(full_text)
     return parsed

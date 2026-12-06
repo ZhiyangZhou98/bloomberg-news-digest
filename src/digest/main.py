@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import re
 import sys
 
 from .analyser import analyse
@@ -51,19 +50,9 @@ def run(args: argparse.Namespace) -> int:
         parsed = [parse_email(r.message, f"E{i}", r.uid, ids, claude_max_side=cfg.claude_image_max_side)
                   for i, r in enumerate(raw, start=1)]
         if args.inspect:
-            for r in raw:
-                m = r.message
-                # Only word-like tokens (no IDs/numbers) so nothing personal ends up in public logs.
-                words = {h: re.findall(r"[A-Za-z][A-Za-z_-]{3,}", str(m.get(h, "")))
-                         for h in ("Feedback-ID", "X-Feedback-ID", "X-Campaign-ID")}
-                log.info("INSPECT-HDR %s %s", r.uid, words)
-                body = m.get_body(preferencelist=("html",))
-                html = body.get_content() if body else ""
-                hits = re.findall(r"[A-Za-z ._/-]{0,25}briefing[A-Za-z ._/-]{0,25}", html, re.I)
-                log.info("INSPECT-HTML %s %s", r.uid, list(dict.fromkeys(h.strip() for h in hits))[:8])
             for p in parsed:
-                lines = [ln[:100] for ln in p.text.splitlines()[:40] if re.search(r"briefing|newsletter", ln, re.I)]
-                log.info("INSPECT %s %r from %r: %s", p.id, p.subject, p.sender_name, lines[:5])
+                log.info("INSPECT %s %r from %r: footer newsletter=%r", p.id, p.subject, p.sender_name,
+                         p.footer_newsletter)
             return 0
         for p in parsed:
             log.info("%s: %r | %d chars, %d links, %d charts", p.id, p.subject, len(p.text), len(p.links), len(p.charts))

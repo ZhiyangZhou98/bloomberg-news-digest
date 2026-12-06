@@ -57,13 +57,16 @@ def _squash(s: str) -> str:
 
 
 def assign_newsletters(analysis: DigestAnalysis, emails: list[ParsedEmail]) -> None:
-    """Set each email's newsletter name from Claude's answer, but only if that name really
-    appears in the email (guards against made-up names); otherwise use the sender's name."""
+    """Pick each email's newsletter name: the email's own footer first; else Claude's answer,
+    but only if that name really appears in the email (guards against made-up names);
+    else the sender's name."""
     claimed = {s.email_id: s.newsletter.strip() for s in analysis.sources}
     for e in emails:
         name = claimed.get(e.id, "")
         haystack = _squash(" ".join((e.text, e.sender_name, e.subject)))
-        if name and _squash(name) and _squash(name) in haystack:
+        if e.footer_newsletter:
+            e.newsletter = e.footer_newsletter
+        elif name and _squash(name) and _squash(name) in haystack:
             e.newsletter = name
         else:
             e.newsletter = e.sender_name or "Bloomberg"

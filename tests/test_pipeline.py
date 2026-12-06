@@ -26,7 +26,7 @@ HTML = """<html><head><style>.x{}</style></head><body>
 <img src="https://track.example.com/pixel.gif" width="1" height="1">
 <p>Treasury 10-year yield fell 5bp to 4.10%. <a href="https://www.bloomberg.com/news/rates">Rates</a></p>
 <p><a href="https://www.bloomberg.com/news/nvda">Read the story</a></p>
-<p>You received this message because you are subscribed. <a href="https://example.com/unsubscribe">Unsubscribe</a></p>
+<p>You received this message because you are subscribed to Bloomberg’s Markets Daily newsletter. <a href="https://example.com/unsubscribe">Unsubscribe</a></p>
 </td></tr></table></body></html>"""
 
 
@@ -63,6 +63,7 @@ def test_parse_extracts_text_links_and_charts():
     assert "[Chart C1: S&P 500 intraday]" in p.text
     assert "You received this message" not in p.text  # footer trimmed
     assert "rfc822msgid" in p.gmail_url
+    assert p.footer_newsletter == "Markets Daily"          # read from the footer before trimming
 
 
 def test_charts_shrunk_for_claude_only():
@@ -139,10 +140,14 @@ def test_render_digest():
 def test_made_up_newsletter_name_falls_back_to_sender():
     from digest.render import assign_newsletters
     parsed = parse_email(make_msg(), "E1", "1", IdCounter(), fetch_image=fake_fetch)
+    parsed.footer_newsletter = ""                                  # email without the usual footer
     a = sample_analysis()
     a.sources[0].newsletter = "Bloomberg Evening Briefing Asia"   # not in the email text
     assign_newsletters(a, [parsed])
     assert parsed.newsletter == "Bloomberg"                        # From display name
+    a.sources[0].newsletter = "Nvidia"                             # appears in the text -> accepted
+    assign_newsletters(a, [parsed])
+    assert parsed.newsletter == "Nvidia"
 
 
 PRIVATE = sorted((Path(__file__).parent / "fixtures" / "private").glob("*.eml"))
