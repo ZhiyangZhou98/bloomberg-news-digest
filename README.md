@@ -10,6 +10,11 @@ Claude (Opus 5.5) analyses them, and you get one digest email back with:
 - macro impact: which sectors benefit and which are hurt
 - 1-month price charts for the most relevant tickers
 
+Each digest starts with a "Summarising" list of the source newsletters (e.g. Bloomberg Morning Briefing Europe,
+read from each email's footer). Stories already reported in the last 24h of digests are skipped, or shown as a short
+"Update:" when there are new facts. If everything is a repeat, no digest is sent. Charts are shrunk to 800px before
+Claude reads them (`CLAUDE_IMAGE_MAX_SIDE`) to cut cost; the digest still shows them full size.
+
 Processed emails get the Gmail label `BBG-Digest-Processed`, so nothing is analysed twice. If no new emails arrived, nothing is sent.
 
 ## How it works
