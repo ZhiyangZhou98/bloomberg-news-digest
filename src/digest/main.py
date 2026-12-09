@@ -26,6 +26,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Only consider Bloomberg emails newer than this many days (default 1)")
     p.add_argument("--include-processed", action="store_true",
                    help="Also include emails already labelled as processed (useful for testing)")
+    p.add_argument("--mark-read-processed", action="store_true",
+                   help="One-off: mark Bloomberg emails already labelled as processed as read, then exit")
     p.add_argument("--inspect", action="store_true",
                    help="Debug: print each email's newsletter-name lines and exit (no Claude call, nothing sent)")
     return p.parse_args(argv)
@@ -53,6 +55,10 @@ def run(args: argparse.Namespace) -> int:
     test_mode = args.dry_run or args.no_send or args.inspect
 
     with GmailClient(cfg) as gmail:
+        if args.mark_read_processed:
+            # Only touches emails the digest already processed, so it is safe in test runs too.
+            _, after = gmail.mark_processed_read(days=max(args.lookback_days, 30))
+            return 1 if after else 0
         raw, admin_uids = gmail.fetch_new(args.lookback_days, include_processed=args.include_processed,
                                           limit=cfg.max_emails_per_run)
         if admin_uids and not test_mode:

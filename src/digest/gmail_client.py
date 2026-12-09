@@ -168,6 +168,34 @@ class GmailClient:
         if typ != "OK":
             raise RuntimeError(f"Could not apply label {label}: {data}")
         log.info("Labelled %d email(s) as %s", len(uids), label)
+        self.mark_read(uids)
+
+    def mark_read(self, uids: list[str]) -> None:
+        """Mark emails as read in Gmail. Best effort: the label is what prevents reprocessing."""
+        if not uids:
+            return
+        typ, data = self.imap.uid("STORE", ",".join(uids), "+FLAGS", "(\\Seen)")
+        if typ == "OK":
+            log.info("Marked %d email(s) as read", len(uids))
+        else:
+            log.warning("Could not mark emails as read: %s", data)
+
+    def _search(self, query: str) -> list[str]:
+        typ, data = self.imap.uid("SEARCH", "X-GM-RAW", f'"{query}"')
+        if typ != "OK":
+            raise RuntimeError(f"IMAP search failed: {data}")
+        return [u.decode() for u in (data[0].split() if data and data[0] else [])]
+
+    def mark_processed_read(self, days: int = 30) -> tuple[int, int]:
+        """One-off clean-up: mark already-labelled Bloomberg emails as read.
+        Returns (unread before, unread after) so the change can be verified."""
+        query = f"from:{self.cfg.bloomberg_sender} label:{self.cfg.processed_label} is:unread newer_than:{days}d"
+        before = self._search(query)
+        for i in range(0, len(before), 200):
+            self.mark_read(before[i:i + 200])
+        after = self._search(query)
+        log.info("Processed-but-unread Bloomberg emails (last %dd): %d before, %d after", days, len(before), len(after))
+        return len(before), len(after)
 
 
 def send_email(cfg: Config, msg: EmailMessage) -> None:

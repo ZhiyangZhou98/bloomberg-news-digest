@@ -173,3 +173,27 @@ def test_private_fixtures(path):
     print(f"\n{path.name}: dkim_ok={dkim_ok(msg)} chars={len(p.text)} links={len(p.links)} charts={len(p.charts)}")
     assert len(p.text) > 200
     assert p.links
+
+
+class FakeImap:
+    def __init__(self):
+        self.calls = []
+
+    def create(self, name):
+        return "NO", [b"exists"]
+
+    def uid(self, *args):
+        self.calls.append(args)
+        return "OK", [b""]
+
+
+def test_mark_processed_labels_and_marks_read():
+    from digest.config import Config
+    from digest.gmail_client import GmailClient
+    cfg = Config("me@gmail.com", "pw", "me@gmail.com", "noreply@news.bloomberg.com", "BBG-Digest-Processed",
+                 "claude-opus-5-5", "medium", True, 12, 6, "UTC", 800)
+    gc = GmailClient(cfg)
+    gc.imap = FakeImap()
+    gc.mark_processed(["101", "102"])
+    assert ("STORE", "101,102", "+X-GM-LABELS", "(BBG-Digest-Processed)") in gc.imap.calls
+    assert ("STORE", "101,102", "+FLAGS", r"(\Seen)") in gc.imap.calls

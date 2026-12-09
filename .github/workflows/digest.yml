@@ -19,6 +19,10 @@ on:
         description: "Also include emails already labelled as processed"
         type: boolean
         default: false
+      mark_read_processed:
+        description: "One-off: mark Bloomberg emails already labelled as processed as read, then stop"
+        type: boolean
+        default: false
       inspect:
         description: "Debug: only print each email's newsletter-name lines (no Claude call, nothing sent)"
         type: boolean
@@ -64,6 +68,7 @@ jobs:
           LOOKBACK: ${{ inputs.lookback_days }}
           INCLUDE_PROCESSED: ${{ inputs.include_processed }}
           INSPECT: ${{ inputs.inspect }}
+          MARK_READ_PROCESSED: ${{ inputs.mark_read_processed }}
         run: |
           ARGS="--lookback-days ${LOOKBACK:-1}"
           # Dry run when asked, and always off master, so testing never consumes production emails.
@@ -72,6 +77,7 @@ jobs:
           fi
           if [ "$INCLUDE_PROCESSED" = "true" ]; then ARGS="$ARGS --include-processed"; fi
           if [ "$INSPECT" = "true" ]; then ARGS="$ARGS --inspect"; fi
+          if [ "$MARK_READ_PROCESSED" = "true" ]; then ARGS="$ARGS --mark-read-processed"; fi
           echo "python -m digest.main $ARGS"
           python -m digest.main $ARGS
 
